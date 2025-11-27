@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CTrade - Comparador inteligente de costos logísticos (Final)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root{
+            --primario:#0b5ed7;
+            --fondo:#f5f7fb;
+            --tarjeta:#ffffff;
+            --accent:#17a2b8;
+            --muted:#6c757d;
+            --sombra:0 8px 30px rgba(11, 78, 160, 0.08);
+            --success:#198754;
+            font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+        }
+        body{background:var(--fondo);margin:0;color:#222}
+        .container{max-width:1200px;margin:28px auto;padding:22px}
+        .card{background:var(--tarjeta);border-radius:12px;padding:22px;box-shadow:var(--sombra)}
+        header{display:flex;align-items:center;justify-content:space-between;gap:18px}
+        header h1{margin:0;font-size:20px;color:var(--primario)}
+        .flex{display:flex;gap:16px}
+        .col{flex:1}
+        .controls .field{margin-bottom:12px}
+        label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+        input[type=number], input[type=text], select{width:100%;padding:10px;border-radius:8px;border:1px solid #e3e7ee;font-size:14px}
+        .tabs{display:flex;gap:8px;margin:12px 0}
+        .tab{padding:8px 12px;border-radius:8px;background:#eef3ff;color:var(--primario);font-weight:600;cursor:pointer}
+        .results-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+        .result{background:linear-gradient(180deg,#fff,#fbfdff);padding:14px;border-radius:10px;border:1px solid #eef3f8}
+        .result h3{margin:0;font-size:14px}
+        .big{font-size:20px;font-weight:700;margin-top:8px}
+        .small{font-size:12px;color:var(--muted)}
+        .btn{display:inline-block;padding:10px 14px;border-radius:10px;background:var(--primario);color:white;border:none;cursor:pointer}
+        .simulator{margin-top:18px}
+        .explain{margin-top:14px;font-size:13px;color:#333;line-height:1.45}
+        footer{margin-top:18px;font-size:13px;color:var(--muted)}
+        canvas{max-width:100%}
+        .breakdown{margin-top:12px;font-size:13px}
+        .badge{display:inline-block;padding:6px 8px;border-radius:8px;background:#f1f7ff;color:var(--primario);font-weight:600;font-size:12px}
+        .recommended{border:2px solid #e6f6ff}
+        .row{display:flex;gap:12px;align-items:flex-start}
+        .col-2{flex:2}
+        .col-1{flex:1}
+        pre{background:#f8f9fb;padding:10px;border-radius:8px;overflow:auto}
+        @media (max-width:980px){.results-grid{grid-template-columns:1fr}.flex{flex-direction:column}.row{flex-direction:column}}
+        .muted-block{font-size:13px;color:var(--muted);margin-top:8px}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <header>
+                <div>
+                    <h1>CTrade — Comparador inteligente de costos logísticos (Final)</h1>
+                    <div style="margin-top:6px;font-size:13px;color:var(--muted)">Ahora con selector de países, cálculo automático de distancia y gráfico de sensibilidad.</div>
+                </div>
+                <div style="text-align:right">
+                    <div class="badge">Versión final</div>
+                </div>
+            </header>
+
+            <section class="controls" style="margin-top:18px;display:grid;grid-template-columns:1fr 420px;gap:18px">
+                <div>
+                    <div class="field">
+                        <label>País de origen</label>
+                        <select id="paisOrigen"></select>
+                    </div>
+                    <div class="field">
+                        <label>País de destino</label>
+                        <select id="paisDestino"></select>
+                    </div>
+
+                    <div style="display:flex;gap:8px">
+                        <div style="flex:1">
+                            <div class="field">
+                                <label>Peso (kg)</label>
+                                <input id="peso" type="number" min="0" step="0.01" value="100">
+                            </div>
+                        </div>
+                        <div style="width:140px">
+                            <div class="field">
+                                <label>Volumen (m³)</label>
+                                <input id="volumen" type="number" min="0" step="0.001" value="1.2">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>Distancia calculada (km)</label>
+                        <input id="distancia" type="number" min="0" step="1" value="4000" readonly>
+                    </div>
+
+                    <div class="field">
+                        <label>Valor de la mercancía (USD)</label>
+                        <input id="valor" type="number" min="0" step="0.01" value="2000">
+                    </div>
+
+                    <div style="display:flex;gap:8px;margin-top:8px">
+                        <button id="calcular" class="btn">Calcular y Comparar</button>
+                        <button id="reset" class="btn" style="background:#6c757d">Reset</button>
+                    </div>
+
+                    <div class="simulator">
+                        <h3 style="margin:12px 0 8px 0">Factores adicionales (ajustables)</h3>
+                        <div class="field">
+                            <label>Seguro (% del valor)</label>
+                            <input id="seguroPct" type="number" min="0" step="0.01" value="1.5">
+                        </div>
+                        <div class="field">
+                            <label>Impuestos/Aranceles (% sobre flete + tasas)</label>
+                            <input id="impuestosPct" type="number" min="0" step="0.01" value="2.0">
+                        </div>
+                        <div style="display:flex;gap:8px">
+                            <div class="field" style="flex:1">
+                                <label>Tasas portuarias y handling (USD fijo)</label>
+                                <input id="tasasFijas" type="number" min="0" step="0.01" value="150">
+                            </div>
+                            <div class="field" style="width:160px">
+                                <label>Costos aduaneros y gestión (USD fijo)</label>
+                                <input id="aduanaFijo" type="number" min="0" step="0.01" value="80">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <aside class="card" style="padding:14px;align-self:start">
+                    <div style="display:flex;align-items:center;justify-content:space-between">
+                        <div>
+                            <div style="font-size:13px;color:var(--muted)">Modelo matemático (resumen)</div>
+                            <div style="margin-top:6px;font-weight:700">C = a·peso + b·volumen + c·distancia + seguro + impuestos + tasas + aduana</div>
+                        </div>
+                        <div style="text-align:right;color:var(--muted);font-size:12px">Funciones lineales y porcentajes</div>
+                    </div>
+
+                    <hr style="margin:12px 0;border-color:#eef3f8">
+                    <div style="font-size:13px;color:var(--muted)">Parámetros por modo (tasas por unidad):</div>
+                    <ul style="padding-left:18px;margin:8px 0;color:#222;font-size:13px">
+                        <li><strong>Marítimo:</strong> a=0.05 USD/kg, b=120 USD/m³, c=0.01 USD/km</li>
+                        <li><strong>Aéreo:</strong> a=1.8 USD/kg, b=900 USD/m³, c=0.02 USD/km</li>
+                        <li><strong>Terrestre:</strong> a=0.35 USD/kg, b=250 USD/m³, c=0.03 USD/km</li>
+                    </ul>
+                    <div style="font-size:12px;color:var(--muted)">Puedes ajustar estos coeficientes en el código según tarifas reales.</div>
+                </aside>
+            </section>
+
+            <section class="results" style="margin-top:18px">
+                <div class="results-grid" id="cards">
+                    <div class="result" id="card-maritimo">
+                        <h3>Marítimo 🚢</h3>
+                        <div class="big" id="cost-maritimo">-</div>
+                        <div class="small" id="time-maritimo">Tiempo estimado: -</div>
+                        <div class="breakdown" id="break-maritimo"></div>
+                    </div>
+                    <div class="result" id="card-aereo">
+                        <h3>Aéreo ✈️</h3>
+                        <div class="big" id="cost-aereo">-</div>
+                        <div class="small" id="time-aereo">Tiempo estimado: -</div>
+                        <div class="breakdown" id="break-aereo"></div>
+                    </div>
+                    <div class="result" id="card-terrestre">
+                        <h3>Terrestre 🚚</h3>
+                        <div class="big" id="cost-terrestre">-</div>
+                        <div class="small" id="time-terrestre">Tiempo estimado: -</div>
+                        <div class="breakdown" id="break-terrestre"></div>
+                    </div>
+                </div>
+
+                <div style="margin-top:18px" class="card">
+                    <h3 style="margin:6px 0">Comparativa gráfica — Costos</h3>
+                    <canvas id="chartCosto" height="120"></canvas>
+                </div>
+
+                <div style="margin-top:12px" class="card">
+                    <h3 style="margin:6px 0">Sensibilidad al consumo de distancia</h3>
+                    <div class="muted-block">Curvas de coste en función de la distancia (manteniendo peso y volumen constantes). Útil para ver a partir de qué distancia un modo se vuelve más o menos competitivo.</div>
+                    <canvas id="chartSensibilidad" height="220"></canvas>
+                </div>
+
+                <div class="row" style="margin-top:12px">
+                    <div class="col-2 card">
+                        <h3 style="margin:6px 0">Recomendación y explicación extendida</h3>
+                        <div id="recomendacion" style="font-weight:700;font-size:15px;color:var(--primario)">-</div>
+                        <div id="razon" style="font-size:13px;color:var(--muted);margin-top:8px"></div>
+
+                        <div style="margin-top:12px" class="explain" id="explicacionExtendida">
+                            <!-- Explicación larga será inyectada por JS -->
+                        </div>
+                    </div>
+
+                    <div class="col-1 card">
+                        <h3 style="margin:6px 0">Detalles matemáticos</h3>
+                        <div style="font-size:13px;color:var(--muted)">
+                            <p><strong>Fórmula general:</strong> <code>C = a·peso + b·volumen + c·distancia + seguro + impuestos + tasas + aduana</code></p>
+                            <p><strong>Seguro:</strong> seguro = (seguroPct/100) · valor</p>
+                            <p><strong>Impuestos:</strong> impuesto = (impuestosPct/100) · (flete_base + tasas)</p>
+                            <p>Los coeficientes (a,b,c) son lineales por unidad; la comparación gráfica muestra puntos de cruce y sensibilidad.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            <footer>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <div>Proyecto: CTrade — Optimización logística para PYMES exportadoras</div>
+                    <div style="font-size:12px;color:var(--muted)">Versión final — Incluye país → país distancia automática</div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Lista de países con coordenadas (lat, lon) - muestra representativa
+        const paises = [
+            {code:'CL', name:'Chile', lat:-33.4489, lon:-70.6693},
+            {code:'AR', name:'Argentina', lat:-34.6037, lon:-58.3816},
+            {code:'BR', name:'Brasil', lat:-23.5505, lon:-46.6333},
+            {code:'PE', name:'Perú', lat:-12.0464, lon:-77.0428},
+            {code:'CO', name:'Colombia', lat:4.7110, lon:-74.0721},
+            {code:'EC', name:'Ecuador', lat:-0.1807, lon:-78.4678},
+            {code:'MX', name:'México', lat:19.4326, lon:-99.1332},
+            {code:'US', name:'Estados Unidos', lat:38.9072, lon:-77.0369},
+            {code:'CA', name:'Canadá', lat:45.4215, lon:-75.6972},
+            {code:'CN', name:'China', lat:39.9042, lon:116.4074},
+            {code:'JP', name:'Japón', lat:35.6762, lon:139.6503},
+            {code:'IN', name:'India', lat:28.6139, lon:77.2090},
+            {code:'AU', name:'Australia', lat:-33.8688, lon:151.2093},
+            {code:'ES', name:'España', lat:40.4168, lon:-3.7038},
+            {code:'DE', name:'Alemania', lat:52.52, lon:13.4050},
+            {code:'FR', name:'Francia', lat:48.8566, lon:2.3522},
+            {code:'IT', name:'Italia', lat:41.9028, lon:12.4964},
+            {code:'ZA', name:'Sudáfrica', lat:-33.9249, lon:18.4241},
+            {code:'NL', name:'Países Bajos', lat:52.3676, lon:4.9041},
+            {code:'GB', name:'Reino Unido', lat:51.5074, lon:-0.1278}
+        ];
+
+        // Parámetros por defecto (coeficientes por modo)
+        const parametros = {
+            maritimo: {a:0.05, b:120, c:0.01, tiempoBaseDays:30},
+            aereo:    {a:1.8,  b:900, c:0.02, tiempoBaseDays:5},
+            terrestre:{a:0.35, b:250, c:0.03, tiempoBaseDays:7}
+        };
+
+        // Helpers
+        const $ = id => document.getElementById(id);
+        const formatoUSD = v => "$" + Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
+
+        // Populate country selects
+        function poblarPaises(){
+            const origen = $('paisOrigen');
+            const destino = $('paisDestino');
+            paises.forEach(p => {
+                const o = document.createElement('option'); o.value = p.code; o.textContent = p.name;
+                const d = o.cloneNode(true);
+                origen.appendChild(o); destino.appendChild(d);
+            });
+            // Defaults
+            origen.value = 'CL';
+            destino.value = 'US';
+        }
+
+        // Haversine (km)
+        function haversine(lat1, lon1, lat2, lon2){
+            function toRad(v){ return v * Math.PI / 180; }
+            const R = 6371; // km
+            const dLat = toRad(lat2-lat1);
+            const dLon = toRad(lon2-lon1);
+            const a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)*Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        function coordsDesdeCode(code){
+            return paises.find(p => p.code === code);
+        }
+
+        function actualizarDistanciaDesdePaises(){
+            const o = coordsDesdeCode($('paisOrigen').value);
+            const d = coordsDesdeCode($('paisDestino').value);
+            if(!o || !d) return;
+            const km = Math.round(haversine(o.lat, o.lon, d.lat, d.lon));
+            $('distancia').value = km;
+        }
+
+        function calcularCostoModo(modo, datos, extras){
+            const p = parametros[modo];
+            // costo base lineal
+            const costoLinea = p.a * datos.peso + p.b * datos.volumen + p.c * datos.distancia;
+            // seguro
+            const seguro = (extras.seguroPct/100) * datos.valor;
+            // tasas fijas y aduana
+            const tasas = extras.tasasFijas;
+            const aduana = extras.aduanaFijo;
+            // impuesto sobre flete base + tasas
+            const impuesto = (extras.impuestosPct/100) * (costoLinea + tasas);
+
+            const total = costoLinea + seguro + tasas + aduana + impuesto;
+            return {
+                costoLinea, seguro, tasas, aduana, impuesto, total,
+                tiempoDays: Math.max(1, Math.round(p.tiempoBaseDays * (1 + datos.distancia/10000))) // ajuste simple
+            };
+        }
+
+        function leerInputs(){
+            return {
+                peso: Number($('peso').value) || 0,
+                volumen: Number($('volumen').value) || 0,
+                distancia: Number($('distancia').value) || 0,
+                valor: Number($('valor').value) || 0
+            };
+        }
+
+        function leerExtras(){
+            return {
+                seguroPct: Number($('seguroPct').value) || 0,
+                impuestosPct: Number($('impuestosPct').value) || 0,
+                tasasFijas: Number($('tasasFijas').value) || 0,
+                aduanaFijo: Number($('aduanaFijo').value) || 0
+            };
+        }
+
+        function breakdownHTML(r){
+            return `
+                <div class="small">Base lineal: ${formatoUSD(r.costoLinea)}</div>
+                <div class="small">Seguro: ${formatoUSD(r.seguro)}</div>
+                <div class="small">Tasas fijas: ${formatoUSD(r.tasas)}</div>
+                <div class="small">Aduana: ${formatoUSD(r.aduana)}</div>
+                <div class="small">Impuesto: ${formatoUSD(r.impuesto)}</div>
+            `;
+        }
+
+        // Charts
+        let chartCosto, chartSens;
+        function crearGraficas(){
+            const ctx1 = $('chartCosto').getContext('2d');
+            chartCosto = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: ['Marítimo','Aéreo','Terrestre'],
+                    datasets: [{label:'Costo total (USD)', data:[0,0,0], backgroundColor:['rgba(11,94,215,0.12)','rgba(23,162,184,0.12)','rgba(108,117,125,0.12)'], borderColor:['#0b5ed7','#17a2b8','#6c757d'], borderWidth:1}]
+                },
+                options: {responsive:true, scales:{y:{beginAtZero:true}}}
+            });
+
+            const ctx2 = $('chartSensibilidad').getContext('2d');
+            chartSens = new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: [], // distances
+                    datasets: [
+                        {label:'Marítimo', data:[], fill:false, tension:0.15, borderColor:'#0b5ed7'},
+                        {label:'Aéreo', data:[], fill:false, tension:0.15, borderColor:'#17a2b8'},
+                        {label:'Terrestre', data:[], fill:false, tension:0.15, borderColor:'#6c757d'}
+                    ]
+                },
+                options: {
+                    responsive:true,
+                    scales:{x:{title:{display:true,text:'Distancia (km)'}}, y:{beginAtZero:true,title:{display:true,text:'Costo estimado (USD)'}}}
+                }
+            });
+        }
+
+        function actualizarGraficaCostos(datos){
+            if(!chartCosto) return;
+            chartCosto.data.datasets[0].data = datos;
+            chartCosto.update();
+        }
+
+        function generarSensibilidad(datosBase, extras){
+            // generamos rango de distancias (10 puntos) desde 100 km hasta max( distancia*1.5, 10000)
+            const baseDist = datosBase.distancia || 1000;
+            const maxDist = Math.max(Math.round(baseDist*1.5), 10000);
+            const pasos = 30;
+            const step = Math.round(maxDist / pasos);
+            const distancias = [];
+            for(let d= Math.max(50, step); d<=maxDist; d+=step) distancias.push(d);
+            // calcular datasets
+            const ds = {maritimo:[], aereo:[], terrestre:[]};
+            distancias.forEach(d => {
+                const datos = {...datosBase, distancia: d};
+                ds.maritimo.push(calcularCostoModo('maritimo', datos, extras).total);
+                ds.aereo.push(calcularCostoModo('aereo', datos, extras).total);
+                ds.terrestre.push(calcularCostoModo('terrestre', datos, extras).total);
+            });
+            // actualizar chartSens
+            chartSens.data.labels = distancias;
+            chartSens.data.datasets[0].data = ds.maritimo;
+            chartSens.data.datasets[1].data = ds.aereo;
+            chartSens.data.datasets[2].data = ds.terrestre;
+            chartSens.update();
+            return {distancias, ds};
+        }
+
+        function encontrarPuntosCruce(distancias, ds){
+            // Buscamos aproximaciones donde dos curvas se cruzan (signo cambio en diferencia)
+            const cruces = [];
+            function buscar(d1, d2, label1, label2){
+                for(let i=1;i<distancias.length;i++){
+                    const prevDiff = ds[d1][i-1] - ds[d2][i-1];
+                    const curDiff = ds[d1][i] - ds[d2][i];
+                    if(prevDiff === 0 || Math.sign(prevDiff) !== Math.sign(curDiff)){
+                        // aproximación de cruce en distancias[i-1]..distancias[i]
+                        cruces.push({pair: label1 + ' / ' + label2, approxKm: Math.round((distancias[i-1]+distancias[i])/2)});
+                    }
+                }
+            }
+            buscar('maritimo','aereo','Marítimo','Aéreo');
+            buscar('maritimo','terrestre','Marítimo','Terrestre');
+            buscar('aereo','terrestre','Aéreo','Terrestre');
+            return cruces;
+        }
+
+        function actualizarResultados(){
+            const datos = leerInputs();
+            const extras = leerExtras();
+            const modos = ['maritimo','aereo','terrestre'];
+            const resultados = {};
+            modos.forEach(m => resultados[m] = calcularCostoModo(m, datos, extras));
+
+            // pintar tarjetas
+            $('cost-maritimo').textContent = formatoUSD(resultados.maritimo.total);
+            $('time-maritimo').textContent = 'Tiempo estimado: ' + resultados.maritimo.tiempoDays + ' días';
+            $('break-maritimo').innerHTML = breakdownHTML(resultados.maritimo);
+
+            $('cost-aereo').textContent = formatoUSD(resultados.aereo.total);
+            $('time-aereo').textContent = 'Tiempo estimado: ' + resultados.aereo.tiempoDays + ' días';
+            $('break-aereo').innerHTML = breakdownHTML(resultados.aereo);
+
+            $('cost-terrestre').textContent = formatoUSD(resultados.terrestre.total);
+            $('time-terrestre').textContent = 'Tiempo estimado: ' + resultados.terrestre.tiempoDays + ' días';
+            $('break-terrestre').innerHTML = breakdownHTML(resultados.terrestre);
+
+            // gráfica de barras
+            actualizarGraficaCostos([resultados.maritimo.total,resultados.aereo.total,resultados.terrestre.total]);
+
+            // sensibilidad
+            const sens = generarSensibilidad(datos, extras);
+            const cruces = encontrarPuntosCruce(sens.distancias, sens.ds);
+
+            // recomendación
+            let mejorModo = modos[0];
+            modos.forEach(m => { if(resultados[m].total < resultados[mejorModo].total) mejorModo = m; });
+            const nombres = {maritimo:'Marítimo', aereo:'Aéreo', terrestre:'Terrestre'};
+            $('recomendacion').textContent = nombres[mejorModo] + ' — ' + formatoUSD(resultados[mejorModo].total);
+            $('razon').textContent = 'Motivo: es la opción con menor costo total según el modelo lineal usado y considerando seguro, impuestos y tasas.';
+
+            // marcar visualmente
+            ['card-maritimo','card-aereo','card-terrestre'].forEach(id=> $(id).classList.remove('recommended'));
+            $('card-' + mejorModo).classList.add('recommended');
+
+            // explicación extendida (educativa)
+            const explicacion = generarExplicacionExtendida(datos, extras, resultados, sens, cruces);
+            $('explicacionExtendida').innerHTML = explicacion;
+        }
+
+        function generarExplicacionExtendida(datos, extras, resultados, sens, cruces){
+            // Construir texto explicativo: mostrar fórmula, descomposición y puntos de cruce encontrados
+            let html = `<h4>¿Cómo funciona el cálculo lineal?</h4>`;
+            html += `<p>El modelo usado es lineal por componentes: <code>C = a·peso + b·volumen + c·distancia + seguro + impuestos + tasas + aduana</code>.`;
+            html += ` Los términos <code>a·peso</code>, <code>b·volumen</code> y <code>c·distancia</code> son lineales y crecen proporcionalmente con su variable.</p>`;
+
+            html += `<h4>Interpretación de coeficientes</h4>`;
+            html += `<ul>`;
+            html += `<li><strong>a</strong>: costo por kg — refleja cómo el transporte valora el peso (p. ej. aéreo muy alto).</li>`;
+            html += `<li><strong>b</strong>: costo por m³ — refleja cómo se cobra el volumen (contenedores, espacio en bodega).</li>`;
+            html += `<li><strong>c</strong>: costo por km — reflecta la dependencia directa con la distancia (combustible, peajes, tiempo en ruta).</li>`;
+            html += `</ul>`;
+
+            html += `<h4>Ejemplo numérico con tus datos</h4>`;
+            html += `<p>Peso: <strong>${datos.peso} kg</strong>, Volumen: <strong>${datos.volumen} m³</strong>, Distancia: <strong>${datos.distancia} km</strong>, Valor: <strong>${formatoUSD(datos.valor)}</strong>.</p>`;
+
+            html += `<p>Desglose actual:</p><ul>`;
+            ['maritimo','aereo','terrestre'].forEach(m => {
+                const r = resultados[m];
+                const nombre = m[0].toUpperCase() + m.slice(1);
+                html += `<li><strong>${nombre}:</strong> costo base lineal ${formatoUSD(r.costoLinea)}, seguro ${formatoUSD(r.seguro)}, tasas ${formatoUSD(r.tasas)}, aduana ${formatoUSD(r.aduana)}, impuesto ${formatoUSD(r.impuesto)} → <strong>${formatoUSD(r.total)}</strong></li>`;
+            });
+            html += `</ul>`;
+
+            html += `<h4>Curvas de sensibilidad (coste vs distancia)</h4>`;
+            html += `<p>La gráfica muestra cómo varía el coste total si solo cambiamos la distancia (peso y volumen constantes).</p>`;
+
+            if(cruces.length){
+                html += `<h4>Puntos aproximados donde cambian las preferencias</h4><ul>`;
+                cruces.forEach(c => {
+                    html += `<li><strong>${c.pair}</strong> — cruce aproximado alrededor de <strong>${c.approxKm} km</strong>.</li>`;
+                });
+                html += `</ul>`;
+                html += `<p>Interpretación: si tu ruta está por debajo de ese km, la primera opción del par es más barata; por encima, la segunda lo es.</p>`;
+            } else {
+                html += `<p>No se encontraron cruces claros en el rango analizado; las diferencias se mantienen con la configuración actual.</p>`;
+            }
+
+            html += `<h4>Limitaciones y recomendaciones</h4>`;
+            html += `<ul>`;
+            html += `<li>El modelo es una simplificación: no incluye consolidación, tarifas por volumen escalonadas, límites de peso por tipo de aeronave/contenedor, ni tiempos de transbordo específicos.</li>`;
+            html += `<li>Usa este modelo como guía para comparaciones rápidas. Para cotizaciones finales, solicita tarifas reales a proveedores e incluye variables logísticas (incoterms, almacenamiento, impuestos locales).</li>`;
+            html += `</ul>`;
+
+            return html;
+        }
+
+        // Eventos
+        function initEventos(){
+            $('calcular').addEventListener('click', e => { e.preventDefault(); actualizarResultados(); });
+            $('reset').addEventListener('click', e => {
+                e.preventDefault();
+                $('peso').value=100; $('volumen').value=1.2; $('valor').value=2000;
+                $('seguroPct').value=1.5; $('impuestosPct').value=2; $('tasasFijas').value=150; $('aduanaFijo').value=80;
+                $('paisOrigen').value='CL'; $('paisDestino').value='US';
+                actualizarDistanciaDesdePaises();
+                actualizarResultados();
+            });
+
+            $('paisOrigen').addEventListener('change', () => { actualizarDistanciaDesdePaises(); actualizarResultados(); });
+            $('paisDestino').addEventListener('change', () => { actualizarDistanciaDesdePaises(); actualizarResultados(); });
+            $('peso').addEventListener('input', actualizarResultados);
+            $('volumen').addEventListener('input', actualizarResultados);
+            $('valor').addEventListener('input', actualizarResultados);
+            $('seguroPct').addEventListener('input', actualizarResultados);
+            $('impuestosPct').addEventListener('input', actualizarResultados);
+            $('tasasFijas').addEventListener('input', actualizarResultados);
+            $('aduanaFijo').addEventListener('input', actualizarResultados);
+        }
+
+        // Inicializar todo
+        (function(){
+            poblarPaises();
+            actualizarDistanciaDesdePaises();
+            crearGraficas();
+            initEventos();
+            actualizarResultados();
+        })();
+
+    </script>
+</body>
+</html>
